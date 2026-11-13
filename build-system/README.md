@@ -559,6 +559,15 @@ release lacks, or holds at another size, is a new image. `index.html`, `timestam
 fixed-width — so the release's copies are fetched and compared byte for byte. A catalogue
 with nothing new is reported up to date and left alone.
 
+**Images never roll back.** A zip's name less its stamp identifies the image. If the release
+holds one with a newer stamp than the directory's copy of the same image, or one the
+directory has no copy of at all, then the release has a build this directory lacks. That
+happens when it was published from another machine, or when one entry was rebuilt here and
+the rest of the catalogue is old. The catalogue is refused, its newer images are listed,
+nothing is uploaded or deleted, and the run exits non-zero. Rebuild the catalogue, or pass
+`--allow-rollback` to publish it anyway (deliberately dropping an entry is the usual
+reason).
+
 **A release is the transport, not the serving.** GitHub sends no
 `access-control-allow-origin` on a release asset — not on github.com's redirect, not on the
 signed URL behind it — so a browser cannot fetch one cross-origin and a flasher page can

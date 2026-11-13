@@ -1594,14 +1594,16 @@ publish-builds)
     pb_slug_arg=
     pb_keep=0
     pb_dry=0
+    pb_rollback=0
     while [ $# -gt 0 ]; do
         case $1 in
             -R|--repo) shift; [ $# -gt 0 ] || die "-R needs an owner/repo"; pb_slug_arg=$1 ;;
             --keep-old) pb_keep=1 ;;
+            --allow-rollback) pb_rollback=1 ;;
             -n|--dry-run) pb_dry=1 ;;
             -h|--help)
                 printf '%s\n' \
-                    "usage: spangap publish-builds [CATALOGUE…] [-R owner/repo] [--keep-old] [--dry-run]" \
+                    "usage: spangap publish-builds [CATALOGUE…] [-R owner/repo] [--keep-old] [--allow-rollback] [--dry-run]" \
                     "  Publish built catalogues as GitHub releases tagged catalogue-<NAME>," \
                     "  every file in the directory becoming an asset under its own name;" \
                     "  only what changed is uploaded." \
@@ -1611,6 +1613,10 @@ publish-builds)
                     "  it regardless." \
                     "  The repo is the origin of the straddle the catalogue builds, or -R." \
                     "  An asset the catalogue no longer holds is deleted unless --keep-old." \
+                    "  A catalogue is refused if the release holds an image newer than the" \
+                    "  local one of the same name (or one with no local counterpart at" \
+                    "  all): publishing it would roll that image back. --allow-rollback" \
+                    "  publishes it anyway." \
                     "  A builds.yaml's \`notify: owner/repo\` names the repo serving the" \
                     "  images; it gets a catalogue-published repository_dispatch once its" \
                     "  catalogues are up, so its site redeploys with them." \
@@ -1676,6 +1682,7 @@ publish-builds)
 
     pb_mutable=(index.html timestamp builds.yaml .unlisted)
     pb_failed=0
+    pb_refused=0
     pb_sent=     # "<notify-repo> <catalogue>" per catalogue now fully up
     pb_spoilt=   # notify repos with a catalogue whose upload failed
 
@@ -1769,6 +1776,31 @@ publish-builds)
         if [ "$pb_keep" -eq 0 ]; then
             pb_stale=$(comm -13 <(printf '%s\n' "$pb_names" | sort -u) <(printf '%s\n' "$pb_remote_names") \
                 | awk 'NF')
+        fi
+
+        # Never roll an image back. A zip is <slug>_<entry>_<stamp>.zip with a
+        # fixed-width stamp, so the name less its stamp identifies the image and
+        # the stamps compare as strings. A post step's package,
+        # <slug>_<entry>+<what>-<version>_<stamp>.zip, is the same image across
+        # versions of <what>, so the version leaves the identity too. A release
+        # image newer than the local
+        # one of the same name, or with no local one at all, is a build this
+        # directory has not got — published from another machine, or before a
+        # partial rebuild here left the rest of the catalogue old — and the
+        # sync above would replace or delete it.
+        pb_newer=$(awk '
+            { if (!match($1, /_[0-9]+\.zip$/)) next
+              k = substr($1, 1, RSTART - 1); s = substr($1, RSTART + 1, RLENGTH - 5)
+              if (index(k, "+")) sub(/-[0-9]+(\.[0-9]+)*$/, "", k) }
+            NR == FNR { if (!(k in have) || s > have[k]) have[k] = s; next }
+            !(k in have) || s > have[k] { print $1 }
+        ' <(printf '%s\n' "$pb_local") <(printf '%s\n' "$pb_remote"))
+        if [ -n "$pb_newer" ] && [ "$pb_rollback" -eq 0 ]; then
+            printf '== %s: REFUSED — %s holds images newer than this directory'"'"'s:\n' "$pb_name" "$pb_tag"
+            while read -r a; do [ -n "$a" ] && printf '    ! %s\n' "$a"; done <<<"$pb_newer"
+            printf '    rebuild the catalogue (`spangap make-builds` there), or --allow-rollback\n'
+            pb_refused=$((pb_refused + 1))
+            continue
         fi
 
         if [ "$pb_exists" -eq 1 ] && [ -z "$pb_up" ] && [ -z "$pb_stale" ]; then
@@ -1869,6 +1901,7 @@ publish-builds)
     done
 
     [ "$pb_failed" -eq 0 ] || die "$pb_failed asset(s) failed to upload — re-run to finish"
+    [ "$pb_refused" -eq 0 ] || die "$pb_refused catalogue(s) refused: publishing would roll images back"
     [ "$pb_unsent" -eq 0 ] || die "a site was not notified"
     exit 0
     ;;

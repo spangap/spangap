@@ -89,11 +89,12 @@
       ]
     },
     "target": {
-      "description": "The ESP-IDF target this board straddle builds for. Read from the staged straddle whose repo name starts with 'hw-' and exported as IDF_TARGET around the build. 'esp32p4' is a chip with no radio of its own, whose Wi-Fi and Bluetooth are a co-processor's reached over ESP-Hosted. 'linux' builds the firmware as a host process instead of a chip image.",
+      "description": "The ESP-IDF target this board straddle builds for. Read from the staged straddle whose repo name starts with 'hw-' and exported as IDF_TARGET around the build. 'esp32p4' is a chip with no radio of its own, whose Wi-Fi and Bluetooth are a co-processor's reached over ESP-Hosted. 'esp32c3' is a single-core RISC-V chip with native Wi-Fi and Bluetooth, no PSRAM and no USB On-The-Go. 'linux' builds the firmware as a host process instead of a chip image.",
       "type": "string",
       "enum": [
         "esp32s3",
         "esp32p4",
+        "esp32c3",
         "linux"
       ],
       "default": "esp32s3"
@@ -243,10 +244,10 @@
               "target": {
                 "description": "IDF target, or a list of them; the group's set: lines are applied only when the build is for one of these chips (the board straddle's `target:`).",
                 "oneOf": [
-                  { "type": "string", "enum": ["esp32s3", "esp32p4", "linux"] },
+                  { "type": "string", "enum": ["esp32s3", "esp32p4", "esp32c3", "linux"] },
                   {
                     "type": "array",
-                    "items": { "type": "string", "enum": ["esp32s3", "esp32p4", "linux"] },
+                    "items": { "type": "string", "enum": ["esp32s3", "esp32p4", "esp32c3", "linux"] },
                     "minItems": 1
                   }
                 ]

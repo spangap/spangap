@@ -3665,7 +3665,9 @@ def finalize_shrink_wrap(proj: "Manifest", build_dir: Path,
     idf_py = Path(os.environ.get("IDF_PYTHON_ENV_PATH", "")) / "bin" / "python"
     ptbin = build_dir / "partition_table" / "partition-table.bin"
     if run([str(idf_py), str(idf / "components/partition_table/gen_esp32part.py"),
-            "-q", "--offset", "0x8000", "--primary-bootloader-offset", "0x0",
+            "-q", "--offset", cfg("CONFIG_PARTITION_TABLE_OFFSET", "0x8000"),
+            "--primary-bootloader-offset",
+            cfg("CONFIG_BOOTLOADER_OFFSET_IN_FLASH", "0x0"),
             "--flash-size", fs, "--", str(partitions), str(ptbin)]):
         return 1
 
@@ -5998,7 +6000,7 @@ def cmd_web(args: argparse.Namespace) -> int:
 #                  sees it change re-reads index.html
 #
 # Every link in index.html carries `data-target`: the IDF target the image is
-# for (`esp32s3`, `esp32p4`, `linux`), derived from its entry's invocation the
+# for (`esp32s3`, `esp32p4`, `esp32c3`, `linux`), derived from its entry's invocation the
 # way the build derives it — the board straddle's `target:`. A consumer that
 # flashes chips reads it to leave out what is not a chip image and to refuse a
 # chip the image is not for.
@@ -6873,7 +6875,7 @@ def main(argv: list[str] | None = None) -> int:
              "leaves build[.<target>]/spangap_detect.bin for its Makefile to stage",
     )
     p_db.add_argument("target", nargs="?", default="esp32s3",
-                      choices=["esp32s3", "esp32p4"],
+                      choices=["esp32s3", "esp32p4", "esp32c3"],
                       help="the chip the detector runs on (default esp32s3)")
     p_db.set_defaults(func=cmd_detect_build)
 

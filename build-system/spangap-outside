@@ -2973,7 +2973,7 @@ detect-build)
     case ${1:-} in
         -h|--help)
             printf '%s\n' \
-                "usage: spangap detect-build [esp32s3|esp32p4]" \
+                "usage: spangap detect-build [esp32s3|esp32p4|esp32c3]" \
                 "  Build flashmon/esp-idf (the peripheral detector) in the container, for" \
                 "  one chip (default esp32s3). Leaves build/spangap_detect.bin (S3) or" \
                 "  build.<target>/spangap_detect.bin; \`make\` in flashmon/esp-idf stages it."
@@ -2983,7 +2983,8 @@ detect-build)
     case $dtarget in
         esp32s3) didf="idf.py set-target esp32s3 build" ;;
         esp32p4) didf="idf.py -B build.esp32p4 -DSDKCONFIG=build.esp32p4/sdkconfig set-target esp32p4 build" ;;
-        *) die "detect-build: no detector for target '$dtarget' (esp32s3, esp32p4)" ;;
+        esp32c3) didf="idf.py -B build.esp32c3 -DSDKCONFIG=build.esp32c3/sdkconfig set-target esp32c3 build" ;;
+        *) die "detect-build: no detector for target '$dtarget' (esp32s3, esp32p4, esp32c3)" ;;
     esac
     espdir="$workspace/flashmon/esp-idf"
     [ -f "$espdir/CMakeLists.txt" ] || die "detect-build: no flashmon/esp-idf in $workspace"

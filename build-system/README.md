@@ -127,7 +127,9 @@ to it, and it refuses every other verb when run that way.
 **Host-only verbs you can't run from this container:** `monitor`, `probe`, real
 `flash`, `init`, `reset-workspace`, `get-deps` (the cloning side),
 `detect-build` (build flashmon's `esp-idf/` peripheral
-detector in the container), and `docker <cmd>` — those
+detector in the container — it only compiles; `make` in `flashmon/esp-idf`
+runs it and copies the image to `flashmon/detect/`, where the page loads it
+from), and `docker <cmd>` — those
 live in **`spangap-outside`** on the host and need the serial port / docker / the
 container lifecycle. There is **no `docker` and no `esptool.py`** in here by design
 (no docker-in-docker; esptool is host-side in the per-host venv).
@@ -637,10 +639,10 @@ also in the closure — e.g. spangap-lcd pulls lcdmirror only into builds that
 already have spangap-web); `firmware:` / `browser:` (paths to the two
 halves, e.g. `esp-idf` / `browser`); **`services:`** (boot-registered `Service` classes)
 and the legacy **`init:`** / **`start:`** bring-up hooks — see the boot-registration note
-below; `buildable:` (an **object**, not a bare flag: presence marks a
-flashable image, and it carries `firmware` / `browser` / `lcd` entry paths);
-**`settings:`** (a declarative settings-pane block lowered to LCD + web + storage
+below; **`settings:`** (a declarative settings-pane block lowered to LCD + web + storage
 defaults at build time — see ["Declarative settings"](#declarative-settings-the-settings-block)).
+There is no key that marks a straddle buildable: one is buildable when its firmware
+half has a `main/` (`esp-idf/main/`), which is what the build compiles as the app.
 
 ### The straddle namespace map (prefix ≠ repo name)
 
@@ -707,6 +709,10 @@ has its own launcher (`sim-mesh/sim-mesh`) and is not a spangap verb.
 co-processor's, reached over ESP-Hosted, and what that changes is spangap-core's
 [`docs/esp32p4.md`](../../spangap-core/docs/esp32p4.md) to state
 ([`hw-waveshare-p4-43`](../../hw-waveshare-p4-43/README.md) is the board).
+`target: esp32c3` is a single-core chip with no PSRAM and no USB On-The-Go, and
+the lean memory profile a chip without PSRAM gets is spangap-core's
+[`docs/esp32c3.md`](../../spangap-core/docs/esp32c3.md)
+([`hw-tvbgone-v2r2`](../../hw-tvbgone-v2r2/README.md) is the board).
 
 What differs per chip reaches the configuration two ways. IDF layers a file named
 `<defaults>.<target>` straight after any defaults file it is given, so spangap-core's
@@ -1358,7 +1364,7 @@ image build, never to the currently-running container.
    and the `Setting*` components from `spangap-web`.
 6. **On-device UI** — optional `esp-idf/lcd/` slice; `spangap-lcd` folds it in and
    calls `<prefix>LcdInit()`.
-7. **Making it buildable** — add the `buildable:` block; then, per the package-lock
+7. **Making it buildable** — give the firmware half a `main/`; then, per the package-lock
    policy (INTERNALS): **commit** `package-lock.json` in buildable straddles, **ignore**
    it in libraries (drop it from `.gitignore` when a straddle becomes buildable).
 8. **Board straddles only — `detect_hw()`** in `esp-idf/src/detect.cpp`: the one

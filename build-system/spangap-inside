@@ -6404,7 +6404,11 @@ def _build_entry(d: Path, project: str, name: str, inv: str,
            "SPANGAP_BUILD_DATETIME": run_dt,
            "SPANGAP_BUILD_DIST": name,
            "SPANGAP_BUILD_CATALOGUE": d.name,
-           "SPANGAP_BUILD_VARIANT": variant}
+           "SPANGAP_BUILD_VARIANT": variant,
+           # A component cache of this entry's own. ESP-IDF's component manager
+           # unpacks into its cache without a lock, so builds sharing one that
+           # meet a component new to it delete each other's half-unpacked tree.
+           "IDF_COMPONENT_CACHE_PATH": str(out_dir / "component-cache")}
     # The `spangap` wrapper rather than this file, so each image is compiled
     # by exactly the command an operator would type, with the IDF environment
     # set up the way every other build gets it. Output is captured, not
@@ -6548,8 +6552,20 @@ def cmd_make_builds(args: argparse.Namespace) -> int:
             if not toks or toks[0].startswith("-"):
                 die(f"make-builds: {d.name}/{name}: an entry's invocation must "
                     f"start with the straddle it builds ({inv!r})")
-            if resolve_target_straddle(toks[0], all_straddles) is None:
+            target = resolve_target_straddle(toks[0], all_straddles)
+            if target is None:
                 absent.setdefault(toks[0], []).append(f"{d.name}/{name}")
+                continue
+            # What the entry stages has to be here too. A plain build skips an
+            # absent additional_installs: straddle without a word; in a
+            # catalogue that is an image missing part of what it ships.
+            inc, exc, _, _ = parse_selection(toks[1:])
+            _, missing = resolve_requires(
+                target, all_straddles, missing_ok=True,
+                included={_resolve_org_repo(r, all_straddles, "--with") for r in inc},
+                excluded={_resolve_org_repo(r, all_straddles, "--without") for r in exc})
+            for spec in missing:
+                absent.setdefault(spec, []).append(f"{d.name}/{name}")
     if absent:
         die("make-builds: not in the workspace: "
             + "; ".join(f"{t} (wanted by {', '.join(w)})"
@@ -6604,6 +6620,9 @@ def cmd_make_builds(args: argparse.Namespace) -> int:
                                all_straddles, run_dt): f"{d.name}/{name}"
                    for d, project, name, inv, hosts in jobs}
         for fut in concurrent.futures.as_completed(futures):
+            if fut.cancelled():
+                sys.stdout.write(f"  {futures[fut]}: not started\n")
+                continue
             ok, report = fut.result()
             if ok:
                 sys.stdout.write(report)

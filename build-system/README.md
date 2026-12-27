@@ -450,8 +450,9 @@ firmware reports back which catalogue published it and when — `sys.build.catal
 host's git credentials, which this container has none of — so the host half of `spangap`
 reads the run's invocations first (`spangap make-builds --invocations`, a read-only parse of
 the `builds.yaml` under the cwd) and puts each of them through the same clone + `list-deps`
-loop a plain `spangap build` gets, before handing the run in here. A target still absent by
-then is a fault rather than something to fetch: the run pre-flights every entry's target,
+loop a plain `spangap build` gets, before handing the run in here. A straddle still absent by
+then is a fault rather than something to fetch: the run pre-flights every entry's target and
+everything it stages, `additional_installs:` included (which a plain build skips silently),
 stops before building anything, and names the straddle together with the catalogue entries
 that want it — clone it from the host (`spangap build <org>/<repo>`, `spangap get-deps`) and
 re-run.
@@ -461,7 +462,9 @@ container sees), across every catalogue the run covers. Each entry builds in a t
 own, `<firmware>/build.<catalogue>.<entry>/`, which also holds the mirror of the project dir
 it compiles from — ESP-IDF's component manager keeps `managed_components/` in the project
 dir and deletes whatever the current build does not use, so a shared one would be pulled
-out from under the builds beside it. Only the SPA takes turns: it compiles in the
+out from under the builds beside it. The manager's download cache is the tree's own too
+(`component-cache/`): it unpacks there without a lock, so builds sharing one would corrupt
+a component none of them has fetched yet. Only the SPA takes turns: it compiles in the
 buildable's own `web-interface/`, so spangap-core's `browser-build.sh` holds a lock on that
 dir while it lays in the build's generated files and runs `deploy.sh`. A tree per entry also
 makes the next run of that entry incremental. Afterwards `.spangap-build` names the run's
@@ -476,8 +479,9 @@ make-builds: 16 image(s), 8 at a time
 ```
 
 On a failure that suppression lifts — nothing new starts, the builds already running
-finish, the failing builds' captured output is printed in full at the end, the listing is
-still rewritten from what is on disk, and the exit status is non-zero.
+finish, the entries left out are listed as `not started`, the failing builds' captured
+output is printed in full at the end, the listing is still rewritten from what is on disk,
+and the exit status is non-zero.
 
 **`spangap make-builds <entry> [<entry>…]`** — inside one catalogue — builds only those
 entries. The listing is still rewritten, from **what is on disk**: the boards you didn't

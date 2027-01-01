@@ -4139,6 +4139,12 @@ def cmd_build(args: argparse.Namespace) -> int:
         # level above the entry. Stamps from two catalogues are unrelated series,
         # so flashmon has to know this before comparing them at all.
         "SPANGAP_BUILD_CATALOGUE": os.environ.get("SPANGAP_BUILD_CATALOGUE", ""),
+        # No "newer versions available" pass. It re-solves every dependency
+        # against the registry's latest releases, whatever the manifests pin,
+        # and a latest release whose manifest this component manager cannot
+        # evaluate fails the build: esp_hosted 2.x's `$CONFIG{…} == 1` rules do,
+        # and it is reached through esp_wifi_remote on every ESP32-P4 build.
+        "IDF_COMPONENT_CHECK_NEW_VERSION": "0",
     }
     # Provenance manifest → device webroot as /BUILD.md. Written before the IDF
     # run so it's on disk when project_include.cmake's configure step picks it up
